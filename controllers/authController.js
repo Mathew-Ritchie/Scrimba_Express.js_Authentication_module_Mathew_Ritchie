@@ -1,4 +1,5 @@
 import validator from "validator";
+import { getDBConnection } from "../db/db.js";
 
 export async function registerUser(req, res) {
   const { name, email, username, password } = req.body;
@@ -21,25 +22,32 @@ export async function registerUser(req, res) {
   if (!validator.isEmail(email)) {
     return res.status(400).json({ error: "Invalid email format." });
   }
-  // Proceed with user registration logic (e.g., hashing password, storing in DB)
-  res.status(201).json({ message: "User registered successfully." });
 
-  console.log(req.body);
+  // Check for existing user
+  try {
+    const db = await getDBConnection();
+
+    const existingUser = await db.get("SELECT * FROM users WHERE email = ? OR username = ?", [
+      trimmedEmail,
+      trimmedUsername,
+    ]);
+
+    if (existingUser) {
+      return res.status(409).json({ error: "Email or username already in use." });
+    }
+
+    await db.run("INSERT INTO users (name, email, username, password) VALUES (?, ?, ?, ?)", [
+      trimmedName,
+      trimmedEmail,
+      trimmedUsername,
+      password,
+    ]);
+
+    await db.close();
+
+    res.status(201).json({ message: "User registered" });
+  } catch (err) {
+    console.error("Registration error:", err.message);
+    res.status(500).json({ error: "Registration failed. Please try again." });
+  }
 }
-
-/*
-Challenge:
-1. Validate the incoming user data.
-  - Make sure all fields are present.
-  - Remove any whitespace where appropriate.
-  - Use regex /^[a-zA-Z0-9_-]{1,20}$/ to check the username contains only the allowed characters.
-  - Use the Validator package to check the email format is valid.
-
-If fields are not present, the username uses disallowed characters, or the email address is not of a valid format, end the response with a suitable code and send an error object with a suitable message. For example:
-   
-   { error: 'All fields are required.' }
-
-  - Test with console.logs.
-
-hint.md for help!
-*/
