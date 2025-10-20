@@ -1,24 +1,18 @@
-import { getDBConnection } from '../db/db.js'
+import { getDBConnection } from "../db/db.js";
 
 async function logTable() {
-  const db = await getDBConnection()
+  const db = await getDBConnection();
 
-  const tableName = 'users'
+  const tableName = "cart_items"; // Change this to the table you want to log
 
-  try { 
-
-    const table = await db.all(`SELECT * FROM ${tableName}`)
-    console.table(table)
-
+  try {
+    const table = await db.all(`SELECT * FROM ${tableName}`);
+    console.table(table);
   } catch (err) {
-
-    console.error('Error fetching table:', err.message)
-
+    console.error("Error fetching table:", err.message);
   } finally {
-
-    await db.close()
-
+    await db.close();
   }
 }
 
-logTable()
+logTable();
