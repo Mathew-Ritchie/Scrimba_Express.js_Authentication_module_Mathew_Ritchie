@@ -24,17 +24,6 @@ export async function registerUser(req, res) {
   }
 
   try {
-    /*
-Challenge:
-  1. Import the bcryptjs package.
-  2. Use it to hash the incoming password just before it's stored in the database.
-    - Use a cost-factor of 10
-
-To test, sign up a new user and run logTable.js.
-
-hint.md for help!
-*/
-
     const db = await getDBConnection();
 
     const existing = await db.get("SELECT id FROM users WHERE email = ? OR username = ?", [
@@ -46,16 +35,79 @@ hint.md for help!
       return res.status(400).json({ error: "Email or username already in use." });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashed = await bcrypt.hash(password, 10);
 
     const result = await db.run(
       "INSERT INTO users (name, email, username, password) VALUES (?, ?, ?, ?)",
-      [name, email, username, hashedPassword]
+      [name, email, username, hashed]
     );
+    console.log(result);
+
+    req.session.userId = result.lastID;
 
     res.status(201).json({ message: "User registered" });
   } catch (err) {
     console.error("Registration error:", err.message);
     res.status(500).json({ error: "Registration failed. Please try again." });
   }
+}
+
+export async function loginUser(req, res) {
+  let { username, password } = req.body;
+
+  if (!username || !password) {
+    return res.status(400).json({ error: "All fields are required" });
+  }
+
+  username = username.trim();
+  /*
+Challenge:
+
+ 1. If the user's login details are incomplete, end the response with this JSON and a suitable code:
+    { error: 'All fields are required' } 
+
+ 2. If the user's login details are invalid, end the response with this JSON and a suitable code:
+    { error: 'Invalid credentials'}. This could be because the user does not exist OR because the password does not match the username.
+
+ 3. If the user’s login details are valid, create a session for the user and end the response with this JSON:
+    { message: 'Logged in' }
+
+Look at .registerUser() above. Is there anything else you need to do?
+
+Important: lastID is not available to us here, so how can we get the user’s ID to attach it to the session?
+
+You can test it by signing in with the following:
+username: test
+password: test
+
+hint.md for help.
+*/
+
+  try {
+    const db = await getDBConnection();
+
+    const user = await db.get("SELECT * FROM users WHERE username = ?", [username]);
+
+    if (!user) {
+      return res.status(401).json({ error: "Invalid credentials" });
+    }
+
+    const isValid = await bcrypt.compare(password, user.password);
+
+    if (!isValid) {
+      return res.status(401).json({ error: "Invalid credentials" });
+    }
+
+    req.session.userId = user.id;
+    res.json({ message: "Logged in" });
+  } catch (err) {
+    console.error("Login error:", err.message);
+    res.status(500).json({ error: "Login failed. Please try again." });
+  }
+}
+
+export async function logoutUser(req, res) {
+  req.session.destroy(() => {
+    res.json({ message: "Logged out" });
+  });
 }
