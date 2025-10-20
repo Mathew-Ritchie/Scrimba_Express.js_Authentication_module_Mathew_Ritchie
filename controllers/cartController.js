@@ -65,7 +65,7 @@ export async function deleteItem(req, res) {
 
   await db.run("DELETE FROM cart_items WHERE id = ? AND user_id = ?", [itemId, req.session.userId]);
 
-  res.status(204).end();
+  res.status(204).send();
   /*
 Challenge:
 1. When a user clicks the delete button, that item should be deleted from the cart_items table, regardless of quantity.
