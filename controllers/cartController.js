@@ -11,27 +11,28 @@ export async function addToCart(req, res) {
 
   const userId = req.session.userId;
 
-  const existingItem = await db.get(
-    "SELECT * FROM cart_items WHERE user_id = ? AND product_id = ?",
-    [userId, productId]
-  );
+  const existing = await db.get("SELECT * FROM cart_items WHERE user_id = ? AND product_id = ?", [
+    userId,
+    productId,
+  ]);
 
-  if (existingItem) {
-    await db.run("UPDATE cart_items SET quantity = quantity + 1 WHERE id = ?", [existingItem.id]);
+  if (existing) {
+    await db.run("UPDATE cart_items SET quantity = quantity + 1 WHERE id = ?", [existing.id]);
   } else {
     await db.run("INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, 1)", [
       userId,
       productId,
     ]);
   }
+
   res.json({ message: "Added to cart" });
 }
 
 export async function getCartCount(req, res) {
   const db = await getDBConnection();
 
-  const totalCount = await db.get(
-    "SELECT SUM(quantity) as itemsTotal FROM cart_items WHERE user_id = ?",
+  const result = await db.get(
+    `SELECT SUM(quantity) AS totalItems FROM cart_items WHERE user_id = ?`,
     [req.session.userId]
   );
 
@@ -46,53 +47,31 @@ export async function getAll(req, res) {
 
   const db = await getDBConnection();
 
-  /*
-Challenge: 
+  const items = await db.all(
+    `SELECT ci.id AS cartItemId, ci.quantity, p.title, p.artist, p.price FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.user_id = ?`,
+    [req.session.userId]
+  );
 
-1. When a logged-in user clicks the cart icon, they will be redirected to the cart.html page. To render the user's cart, the frontend needs to get an array of objects similar to the example below when it makes a GET request to the /api/cart endpoint. Important: this array should be sent in a JSON object with the key 'items'.
+  res.json({ items: items });
+}
 
-[
-  {
-    cartItemId: 4,
-    quantity: 2,
-    title: 'Selling Dogma',
-    artist: 'The Clouds',
-    price: 44.99
-  },
-  {
-    cartItemId: 5,
-    quantity: 1,
-    title: 'Midnight Parallels',
-    artist: 'Neon Grove',
-    price: 40.99
+export async function deleteItem(req, res) {
+  const db = await getDBConnection();
+  const itemId = parseInt(req.params.itemId, 10);
+
+  if (isNaN(itemId)) {
+    return res.status(400).json({ error: "Invalid item ID" });
   }
-]
 
-The frontend JS has been done for you.
+  await db.run("DELETE FROM cart_items WHERE id = ? AND user_id = ?", [itemId, req.session.userId]);
 
-Ignore frontend console errors for now!
- 
-For testing, log in with:
-Username: test
-Password: test
+  res.status(204).end();
+  /*
+Challenge:
+1. When a user clicks the delete button, that item should be deleted from the cart_items table, regardless of quantity.
 
-Then click the cart icon to go to the cart page. You should see the user’s items.
+2. Research Challenge: You need to think about how to end the response! What status code should you use, and what method? (Clue: it’s not the json() method!)
 
-Loads of help in hint.md
-
-Your SQL querey needs to do this:
-
-    Look in the cart_items table for all rows that belong to the logged-in user (user_id = ?).
-
-    For each of those cart items:
-        Join with the products table using the product_id to get details about the product.
-    
-    Return a list of items including:
-        The cart item’s ID (cartItemId)
-        The quantity of that product in the cart
-        The product's title, artist, and price
-
-Take the result of that SQL query (which will be ab array) and send it to the frontend
-    res.json({ items: items })
+hint.md for help!
 */
 }
